@@ -1,0 +1,2573 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CONNETsto | POS & Technician Repair Workbench</title>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- JsBarcode CDN for real scannable Code128 Barcodes -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  
+  <!-- html5-qrcode CDN for Live Camera Barcode Scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              yellow: '#FACC15',
+              amber: '#F59E0B',
+              dark: '#0F172A',
+              slate: '#1E293B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Print Styling: Only show #print-area when printing */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #print-area, #print-area * {
+        visibility: visible !important;
+      }
+      #print-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 12px !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        z-index: 99999 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6">
+      <div class="flex items-center justify-between h-16 gap-2">
+        
+        <!-- Brand Logo & Title -->
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-md shadow-yellow-500/20">
+            C
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-lg sm:text-xl tracking-tight text-white">CONNET<span class="text-yellow-400">sto</span></span>
+              <span class="hidden md:inline-block text-[10px] uppercase tracking-wider font-bold bg-slate-800 text-yellow-400 px-2 py-0.5 rounded-full border border-slate-700">POS & Repair</span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden sm:block">Kurundugahahethepma • Elpitiya • Pannipitiya</p>
+          </div>
+        </div>
+
+        <!-- Main Navigation Tabs (Desktop) -->
+        <nav class="hidden lg:flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700/70">
+          <button onclick="switchTab('pos')" data-tab="pos" class="nav-tab active flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+            <span>POS & Billing</span>
+          </button>
+          <button onclick="switchTab('repair')" data-tab="repair" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+            <i data-lucide="wrench" class="w-4 h-4"></i>
+            <span>Repair Workbench</span>
+            <span id="nav-repair-badge" class="bg-yellow-400 text-slate-950 text-xs font-bold px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+          <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+            <i data-lucide="package" class="w-4 h-4"></i>
+            <span>Inventory</span>
+          </button>
+          <button onclick="switchTab('report')" data-tab="report" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>Evening Report</span>
+          </button>
+        </nav>
+
+        <!-- Right Quick Actions: Barcode Scanner + Three-Dots Menu -->
+        <div class="flex items-center gap-2">
+          <!-- Barcode Scanner Trigger -->
+          <button onclick="openScannerModal()" class="flex items-center gap-2 bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-slate-950 font-bold px-3 sm:px-4 py-2 rounded-xl text-sm shadow-md shadow-yellow-500/10 transition-all" title="Scan Product or Repair Job Barcode">
+            <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+            <span class="hidden sm:inline">Scan Barcode</span>
+          </button>
+
+          <!-- Three-Dots Dropdown Menu -->
+          <div class="relative">
+            <button id="three-dots-btn" onclick="toggleThreeDotsMenu(event)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all" aria-label="More Options">
+              <i data-lucide="more-vertical" class="w-5 h-5"></i>
+            </button>
+
+            <div id="three-dots-menu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 text-slate-800 z-50">
+              <div class="px-4 py-2 border-b border-slate-100">
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Customer & Data Tools</p>
+              </div>
+              <button onclick="switchTab('loyalty'); closeThreeDotsMenu();" class="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors">
+                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="award" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-semibold text-slate-800">Loyalty Customers</p>
+                  <p class="text-xs text-slate-500">Top spenders & date filter</p>
+                </div>
+              </button>
+              <button onclick="switchTab('credit'); closeThreeDotsMenu();" class="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors">
+                <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <i data-lucide="credit-card" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1 flex items-center justify-between">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-800">Credit Customers</p>
+                    <p class="text-xs text-slate-500">Outstanding balances & dues</p>
+                  </div>
+                  <span id="menu-credit-badge" class="bg-rose-100 text-rose-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </div>
+              </button>
+              <div class="my-1 border-t border-slate-100"></div>
+              <button onclick="openBackupModal(); closeThreeDotsMenu();" class="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors">
+                <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                  <i data-lucide="database-backup" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-semibold text-slate-800">Backup / Export & Import</p>
+                  <p class="text-xs text-slate-500">JSON sync & reset demo data</p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile/Tablet Navigation Strip -->
+      <div class="flex lg:hidden items-center gap-1 overflow-x-auto pb-2.5 pt-1 no-scrollbar">
+        <button onclick="switchTab('pos')" data-tab="pos" class="nav-tab active shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+          <span>POS & Billing</span>
+        </button>
+        <button onclick="switchTab('repair')" data-tab="repair" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+          <span>Repairs</span>
+        </button>
+        <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          <i data-lucide="package" class="w-3.5 h-3.5"></i>
+          <span>Inventory</span>
+        </button>
+        <button onclick="switchTab('report')" data-tab="report" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+          <span>Evening Report</span>
+        </button>
+        <button onclick="switchTab('loyalty')" data-tab="loyalty" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          <i data-lucide="award" class="w-3.5 h-3.5"></i>
+          <span>Loyalty</span>
+        </button>
+        <button onclick="switchTab('credit')" data-tab="credit" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+          <span>Credits</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: POS & BILLING                       -->
+    <!-- ========================================== -->
+    <section id="tab-pos" class="tab-section space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left: Product Search & Quick Catalog (7 cols) -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Product Catalog & Quick Add</h2>
+                <p class="text-xs text-slate-500">Tap an item to add to cart or scan its barcode</p>
+              </div>
+              <button onclick="openScannerModal('pos')" class="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-yellow-400 text-xs font-bold px-3.5 py-2.5 rounded-xl transition-all">
+                <i data-lucide="scan-line" class="w-4 h-4"></i>
+                <span>Scan Item SKU</span>
+              </button>
+            </div>
+
+            <!-- Search & Category Filter -->
+            <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="pos-search" oninput="renderPosProducts()" placeholder="Search by product name, SKU, or category..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:bg-white">
+              </div>
+              <select id="pos-category-filter" onchange="renderPosProducts()" class="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                <option value="ALL">All Categories</option>
+              </select>
+            </div>
+
+            <!-- Product Grid -->
+            <div id="pos-product-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Cart & Checkout (5 cols) -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-yellow-400/20 text-amber-700 flex items-center justify-center">
+                    <i data-lucide="receipt" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <h2 class="text-base font-bold text-slate-900">Current Invoice</h2>
+                    <p id="pos-next-invoice-id" class="text-xs font-mono text-slate-500">INV-1001</p>
+                  </div>
+                </div>
+                <button onclick="clearCart()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+                  Clear Cart
+                </button>
+              </div>
+
+              <!-- Cart Items List -->
+              <div id="pos-cart-items" class="my-4 space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Customer & Payment Checkout Form -->
+            <div class="pt-3 border-t border-slate-200 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Customer Name *</label>
+                  <input type="text" id="pos-customer-name" list="customer-suggestions" placeholder="Walk-in or Name" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                  <datalist id="customer-suggestions"></datalist>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+                  <input type="tel" id="pos-customer-phone" placeholder="07X XXXXXXX" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+              </div>
+
+              <!-- Discount & Totals -->
+              <div class="bg-slate-50 rounded-xl p-3 space-y-2 border border-slate-200/70">
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                  <span>Subtotal</span>
+                  <span id="pos-subtotal" class="font-mono font-semibold">Rs. 0.00</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                  <label for="pos-discount" class="flex items-center gap-1">Discount (Rs.)</label>
+                  <input type="number" id="pos-discount" min="0" value="0" oninput="updateCartTotals()" class="w-24 text-right px-2 py-1 bg-white border border-slate-200 rounded-lg font-mono text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-base font-extrabold text-slate-900">
+                  <span>Grand Total</span>
+                  <span id="pos-grand-total" class="font-mono text-lg text-slate-900">Rs. 0.00</span>
+                </div>
+              </div>
+
+              <!-- Payment Mode Toggle -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Payment Method</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" id="pay-mode-cash" onclick="setPaymentMode('CASH')" class="py-2.5 px-3 rounded-xl border-2 border-slate-900 bg-slate-900 text-yellow-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="banknote" class="w-4 h-4"></i>
+                    <span>Cash / Paid</span>
+                  </button>
+                  <button type="button" id="pay-mode-credit" onclick="setPaymentMode('CREDIT')" class="py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                    <span>Credit Sale</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Promised Payment Due Date (Shown only when Credit Sale selected) -->
+              <div id="pos-credit-date-box" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3">
+                <label class="block text-xs font-bold text-rose-800 mb-1">Promised Payment Due Date *</label>
+                <input type="date" id="pos-credit-due-date" class="w-full px-3 py-2 bg-white border border-rose-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                <p class="text-[11px] text-rose-600 mt-1">This invoice will be added to Credit Customers list.</p>
+              </div>
+
+              <!-- Checkout & Print Receipt Button -->
+              <button onclick="completePosCheckout()" class="w-full py-3.5 px-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm rounded-xl shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>Complete Sale & Print Invoice</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: REPAIR WORKBENCH                    -->
+    <!-- ========================================== -->
+    <section id="tab-repair" class="tab-section hidden space-y-6">
+      <!-- Top Action Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900">Technician Repair Workbench</h1>
+          <p class="text-xs text-slate-500">Track repair jobs, scan job barcodes, assign locker storage, and print handover bills</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="openScannerModal('repair')" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-4 py-2.5 rounded-xl text-sm transition-all">
+            <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+            <span>Scan Job Barcode</span>
+          </button>
+          <button onclick="openNewRepairModal()" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-yellow-400 font-bold px-4 py-2.5 rounded-xl text-sm shadow-md transition-all">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>+ New Repair Job</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter & Search Strip -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button onclick="setRepairFilter('ALL')" data-rfilter="ALL" class="repair-filter-btn active px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-yellow-400">All Jobs</button>
+          <button onclick="setRepairFilter('In Progress')" data-rfilter="In Progress" class="repair-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200">In Progress</button>
+          <button onclick="setRepairFilter('Started')" data-rfilter="Started" class="repair-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200">Started / Working</button>
+          <button onclick="setRepairFilter('Completed')" data-rfilter="Completed" class="repair-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200">Ready (In Locker)</button>
+          <button onclick="setRepairFilter('Handed Over')" data-rfilter="Handed Over" class="repair-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200">Handed Over</button>
+        </div>
+        <div class="relative sm:w-72">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="repair-search" oninput="renderRepairJobs()" placeholder="Search Job #, Customer, Phone..." class="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+      </div>
+
+      <!-- Repair Jobs Grid -->
+      <div id="repair-jobs-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: INVENTORY MANAGEMENT                -->
+    <!-- ========================================== -->
+    <section id="tab-inventory" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900">Inventory & Auto Barcode Generator</h1>
+          <p class="text-xs text-slate-500">Every item automatically receives a unique sequential SKU and printable Code128 Barcode</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="printAllInventoryBarcodes()" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-4 py-2.5 rounded-xl text-sm transition-all">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Print All Barcodes</span>
+          </button>
+          <button onclick="openProductModal()" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-yellow-400 font-bold px-4 py-2.5 rounded-xl text-sm shadow-md transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>+ Add Inventory Item</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Inventory -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="inv-search" oninput="renderInventoryTable()" placeholder="Filter inventory by name, SKU, category..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+          <div class="text-xs font-semibold text-slate-500">
+            Total Products: <span id="inv-total-count" class="text-slate-900 font-bold">0</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-4">Auto SKU</th>
+                <th class="py-3.5 px-4">Product Name & Category</th>
+                <th class="py-3.5 px-4">Scannable Barcode</th>
+                <th class="py-3.5 px-4 text-right">Cost Price</th>
+                <th class="py-3.5 px-4 text-right">Selling Price</th>
+                <th class="py-3.5 px-4 text-center">Stock</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: EVENING REPORT                      -->
+    <!-- ========================================== -->
+    <section id="tab-report" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900">Evening Financial Report</h1>
+          <p class="text-xs text-slate-500">Separated Repair & Product Sales revenue and net profit breakdown</p>
+        </div>
+
+        <!-- Day / Week / Month Selector Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button onclick="setReportPeriod('DAY')" data-period="DAY" class="report-period-btn active px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 text-yellow-400 transition-all">Day</button>
+            <button onclick="setReportPeriod('WEEK')" data-period="WEEK" class="report-period-btn px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">Week</button>
+            <button onclick="setReportPeriod('MONTH')" data-period="MONTH" class="report-period-btn px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">Month</button>
+          </div>
+          <input type="date" id="report-reference-date" onchange="renderEveningReport()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+      </div>
+
+      <!-- Period Label Banner -->
+      <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-900 flex items-center gap-2">
+          <i data-lucide="calendar" class="w-4 h-4 text-amber-600"></i>
+          <span id="report-period-label">Showing Report for Today</span>
+        </span>
+        <span class="text-[11px] text-amber-700 font-medium">Includes Handed-Over Repairs & Completed Sales</span>
+      </div>
+
+      <!-- Two Distinct Sections: Repair Summary vs Product Sales Summary -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
+        <!-- Section 1: Repair Revenue & Profit -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-yellow-400/20 text-yellow-400 flex items-center justify-center">
+                <i data-lucide="wrench" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-base">Repair Service Summary</h2>
+                <p class="text-[11px] text-slate-400">Handed-over technician jobs</p>
+              </div>
+            </div>
+            <span id="rep-repair-count" class="text-xs font-mono bg-slate-800 text-yellow-400 px-2.5 py-1 rounded-lg border border-slate-700">0 Jobs</span>
+          </div>
+          <div class="p-5 space-y-4">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Repair Revenue</p>
+                <p class="text-[11px] text-slate-400">Total amount collected from repairs</p>
+              </div>
+              <p id="rep-repair-revenue" class="text-xl font-extrabold font-mono text-slate-900">Rs. 0.00</p>
+            </div>
+            <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-emerald-800 uppercase tracking-wider">Net Repair Profit</p>
+                <p class="text-[11px] text-emerald-600">Selling Price minus Parts/Est. Cost</p>
+              </div>
+              <p id="rep-repair-profit" class="text-xl font-extrabold font-mono text-emerald-700">Rs. 0.00</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Product Sales Revenue & Profit -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-sky-400/20 text-sky-400 flex items-center justify-center">
+                <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-base">Product Sales Summary</h2>
+                <p class="text-[11px] text-slate-400">Accessories & device retail sales</p>
+              </div>
+            </div>
+            <span id="rep-sales-count" class="text-xs font-mono bg-slate-800 text-sky-400 px-2.5 py-1 rounded-lg border border-slate-700">0 Invoices</span>
+          </div>
+          <div class="p-5 space-y-4">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Sales Revenue</p>
+                <p class="text-[11px] text-slate-400">Total amount collected from goods sold</p>
+              </div>
+              <p id="rep-sales-revenue" class="text-xl font-extrabold font-mono text-slate-900">Rs. 0.00</p>
+            </div>
+            <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-emerald-800 uppercase tracking-wider">Net Product Sales Profit</p>
+                <p class="text-[11px] text-emerald-600">Selling Price minus Product Cost</p>
+              </div>
+              <p id="rep-sales-profit" class="text-xl font-extrabold font-mono text-emerald-700">Rs. 0.00</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Grand Total Card -->
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-2xl shadow-xl border border-slate-700 p-6 text-white">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-widest bg-yellow-400 text-slate-950 px-2.5 py-0.5 rounded-full mb-2">Combined Evening Summary</span>
+            <h3 class="text-2xl font-extrabold">Grand Total Revenue & Net Profit</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Combined earnings from both Repair Workbench and POS Product Sales</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8">
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl px-5 py-4">
+              <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Combined Revenue</p>
+              <p id="rep-grand-revenue" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">Rs. 0.00</p>
+            </div>
+            <div class="bg-yellow-400/10 border border-yellow-400/40 rounded-2xl px-5 py-4">
+              <p class="text-xs font-bold text-yellow-400 uppercase tracking-wider">Total Combined Net Profit</p>
+              <p id="rep-grand-profit" class="text-2xl sm:text-3xl font-extrabold font-mono text-yellow-400 mt-1">Rs. 0.00</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: LOYALTY CUSTOMERS (Three-Dots Menu) -->
+    <!-- ========================================== -->
+    <section id="tab-loyalty" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                <i data-lucide="award" class="w-5 h-5"></i>
+              </span>
+              <h1 class="text-xl font-extrabold text-slate-900">Loyalty Customers</h1>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Filter customer purchase frequency and total spending by custom date range</p>
+          </div>
+
+          <!-- Date Range Calendar Filter -->
+          <div class="flex flex-wrap items-end gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">From Date</label>
+              <input type="date" id="loyalty-from-date" onchange="renderLoyaltyCustomers()" class="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">To Date</label>
+              <input type="date" id="loyalty-to-date" onchange="renderLoyaltyCustomers()" class="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            </div>
+            <button onclick="resetLoyaltyDates()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold transition-colors">
+              All Time
+            </button>
+          </div>
+        </div>
+
+        <!-- Loyalty Table -->
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-4">Rank</th>
+                <th class="py-3.5 px-4">Customer Name</th>
+                <th class="py-3.5 px-4">Phone Number</th>
+                <th class="py-3.5 px-4 text-center">Invoice Count</th>
+                <th class="py-3.5 px-4 text-right">Total Sales Amount</th>
+              </tr>
+            </thead>
+            <tbody id="loyalty-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 6: CREDIT CUSTOMERS (Three-Dots Menu)  -->
+    <!-- ========================================== -->
+    <section id="tab-credit" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                <i data-lucide="credit-card" class="w-5 h-5"></i>
+              </span>
+              <h1 class="text-xl font-extrabold text-slate-900">Credit Customers & Outstanding Balances</h1>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Tap any credit customer to record a partial or full payment and update their balance</p>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 px-4 py-2.5 rounded-xl text-right">
+            <p class="text-[11px] font-bold uppercase text-rose-600">Total Outstanding Credit</p>
+            <p id="credit-total-outstanding" class="text-lg font-extrabold font-mono text-rose-800">Rs. 0.00</p>
+          </div>
+        </div>
+
+        <!-- Credit Customers Grid -->
+        <div id="credit-customers-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODALS                                     -->
+  <!-- ========================================== -->
+
+  <!-- 1. New Repair Job Modal -->
+  <div id="modal-new-repair" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden my-8">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">Create New Repair Job</h3>
+          <p class="text-xs text-slate-400">Auto-generates sequential Job Number & scannable barcode</p>
+        </div>
+        <button onclick="closeModal('modal-new-repair')" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveNewRepairJob(event)" class="p-6 space-y-4">
+        <!-- Auto Job Number & Live Barcode Preview -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase text-slate-400">Auto Job Number</span>
+            <p id="repair-form-job-no" class="text-xl font-extrabold font-mono text-slate-900">JOB-0001</p>
+            <span class="inline-block mt-1 text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Initial Status: In Progress</span>
+          </div>
+          <div class="bg-white p-2 rounded-lg border border-slate-200">
+            <svg id="repair-form-barcode-preview"></svg>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+            <input type="date" id="rep-date" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Customer Name *</label>
+            <input type="text" id="rep-cust-name" required placeholder="e.g., Kasun Perera" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
+            <input type="tel" id="rep-cust-phone" required placeholder="e.g., 077 123 4567" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Phone Brand & Model *</label>
+            <input type="text" id="rep-device-model" required placeholder="e.g., iPhone 13 Pro / Samsung A54" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Issue / Problem Description *</label>
+          <input type="text" id="rep-issue" required placeholder="e.g., Original OLED Display Replacement / Charging Port" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Estimated Cost (Rs.) <span class="text-slate-400 font-normal">(Internal)</span> *</label>
+            <input type="number" id="rep-cost" min="0" step="0.01" required placeholder="0.00" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Customer Selling Price (Rs.) *</label>
+            <input type="number" id="rep-price" min="0" step="0.01" required placeholder="0.00" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-new-repair')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-yellow-400 shadow-md">Save Repair Job</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. End Repair & Assign Locker Location Modal -->
+  <div id="modal-end-repair" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">Complete Repair & Store Device</h3>
+          <p id="end-repair-subtitle" class="text-xs text-yellow-400 font-mono">JOB-0001</p>
+        </div>
+        <button onclick="closeModal('modal-end-repair')" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="confirmEndRepair(event)" class="p-6 space-y-4">
+        <input type="hidden" id="end-repair-id">
+        <p class="text-xs text-slate-600">Specify the exact storage locker row and box/slot where the finished device is placed so it can be quickly found at handover.</p>
+        
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Locker / Row # *</label>
+            <input type="text" id="end-locker-row" required placeholder="e.g., Locker 3" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Box / Slot # *</label>
+            <input type="text" id="end-locker-box" required placeholder="e.g., Box 4" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-end-repair')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md">Save Location & Finish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Job Details & Storage Location Finder Modal -->
+  <div id="modal-job-details" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden my-8">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-yellow-400 text-slate-950 font-mono font-extrabold text-sm" id="detail-job-no">JOB-0001</span>
+          <span id="detail-job-status" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-200">In Progress</span>
+        </div>
+        <button onclick="closeModal('modal-job-details')" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <!-- Prominent Storage Location Finder Box -->
+        <div id="detail-location-banner" class="p-4 rounded-xl bg-amber-50 border-2 border-amber-300 flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+            <i data-lucide="map-pin" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Device Storage Location</p>
+            <p id="detail-location-text" class="text-lg font-extrabold text-slate-900">Not assigned yet (On Technician Bench)</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-sm bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+          <div>
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Customer</p>
+            <p id="detail-cust-name" class="font-bold text-slate-900">-</p>
+            <p id="detail-cust-phone" class="text-xs font-mono text-slate-600">-</p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Device & Date</p>
+            <p id="detail-device" class="font-bold text-slate-900">-</p>
+            <p id="detail-date" class="text-xs text-slate-500">-</p>
+          </div>
+          <div class="col-span-2 pt-2 border-t border-slate-200/70">
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Reported Issue</p>
+            <p id="detail-issue" class="font-medium text-slate-800">-</p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Internal Cost</p>
+            <p id="detail-cost" class="font-mono font-bold text-slate-600">Rs. 0.00</p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Customer Charge</p>
+            <p id="detail-price" class="font-mono font-extrabold text-slate-900">Rs. 0.00</p>
+          </div>
+        </div>
+
+        <!-- Scannable Job Barcode Sticker Preview -->
+        <div class="flex flex-col items-center justify-center p-3 bg-white border border-slate-200 rounded-xl">
+          <svg id="detail-job-barcode"></svg>
+          <button onclick="printJobSticker()" class="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print Job Barcode Label</span>
+          </button>
+        </div>
+
+        <!-- Quick Workflow Actions inside Modal -->
+        <div id="detail-modal-actions" class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Add/Edit Inventory Product Modal -->
+  <div id="modal-product" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 id="product-modal-title" class="font-bold text-lg">Add Inventory Product</h3>
+          <p class="text-xs text-slate-400">Auto-assigns sequential SKU & Code128 Barcode</p>
+        </div>
+        <button onclick="closeModal('modal-product')" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveInventoryProduct(event)" class="p-6 space-y-4">
+        <input type="hidden" id="prod-edit-id">
+        
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase text-slate-400">Assigned SKU</span>
+            <p id="prod-sku-display" class="font-mono font-extrabold text-base text-slate-900">SKU-1001</p>
+          </div>
+          <svg id="prod-barcode-preview" class="h-12"></svg>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Product Name *</label>
+          <input type="text" id="prod-name" required placeholder="e.g., Baseus 20W PD Fast Charger" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Category *</label>
+            <input type="text" id="prod-category" list="cat-suggestions" required placeholder="e.g., Chargers" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            <datalist id="cat-suggestions">
+              <option value="Chargers & Cables">
+              <option value="Tempered Glass">
+              <option value="Back Covers">
+              <option value="Audio & Handsfree">
+              <option value="Spare Parts">
+              <option value="Mobile Phones">
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Stock Quantity *</label>
+            <input type="number" id="prod-stock" min="0" required value="10" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Cost Price (Rs.) *</label>
+            <input type="number" id="prod-cost" min="0" step="0.01" required placeholder="0.00" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Selling Price (Rs.) *</label>
+            <input type="number" id="prod-price" min="0" step="0.01" required placeholder="0.00" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-product')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-yellow-400 shadow-md">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Record Credit Payment Modal -->
+  <div id="modal-credit-payment" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">Record Credit Payment</h3>
+          <p id="credit-modal-cust-name" class="text-xs text-yellow-400 font-semibold">Customer Name</p>
+        </div>
+        <button onclick="closeModal('modal-credit-payment')" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="submitCreditPayment(event)" class="p-6 space-y-4">
+        <input type="hidden" id="credit-modal-id">
+        
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-rose-700 uppercase">Current Outstanding</p>
+            <p id="credit-modal-due-info" class="text-xs text-rose-600 mt-0.5">Due Date: -</p>
+          </div>
+          <p id="credit-modal-balance" class="text-xl font-extrabold font-mono text-rose-800">Rs. 0.00</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Amount Paid Today (Rs.) *</label>
+          <input type="number" id="credit-pay-amount" min="1" step="0.01" required placeholder="Enter amount received" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-mono font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-credit-payment')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md">Confirm Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Universal Barcode Scanner Modal (USB Reader + Live Device Camera) -->
+  <div id="modal-scanner" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="scan-barcode" class="w-5 h-5 text-yellow-400"></i>
+          <div>
+            <h3 class="font-bold text-base">Barcode Scanner</h3>
+            <p class="text-[11px] text-slate-400">Scan Product SKU or Repair Job Barcode</p>
+          </div>
+        </div>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Hardware USB Barcode Scanner Input -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+            <i data-lucide="usb" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span>USB Barcode Reader / Manual Code Entry</span>
+          </label>
+          <form onsubmit="handleManualScanSubmit(event)" class="flex gap-2">
+            <input type="text" id="hardware-scanner-input" placeholder="Scan with USB gun or type SKU-1001 / JOB-0001" class="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            <button type="submit" class="px-3.5 py-2 bg-slate-900 text-yellow-400 font-bold text-xs rounded-lg hover:bg-slate-800">Go</button>
+          </form>
+        </div>
+
+        <!-- Live Device Camera Scanner -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Device Camera Scanner</span>
+            </span>
+            <button type="button" id="toggle-camera-btn" onclick="toggleCameraScanner()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 transition-colors">
+              Start Camera
+            </button>
+          </div>
+          <div id="camera-reader-container" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[220px] flex items-center justify-center text-slate-400 text-xs relative">
+            <div id="camera-reader" class="w-full"></div>
+            <p id="camera-placeholder-text" class="text-center px-4">Click "Start Camera" to scan barcodes using your phone or laptop webcam.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Data Backup / Export & Import JSON Modal -->
+  <div id="modal-backup" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">Data Backup & Sync</h3>
+          <p class="text-xs text-slate-400">Export or restore your CONNETsto POS database</p>
+        </div>
+        <button onclick="closeModal('modal-backup')" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">Export Backup File (JSON)</h4>
+          <p class="text-xs text-slate-500">Download all inventory, invoices, repair jobs, loyalty & credit records to your device.</p>
+          <button onclick="exportDataJson()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-yellow-400 font-bold text-xs rounded-xl flex items-center justify-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Download JSON Backup</span>
+          </button>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">Import Backup File (JSON)</h4>
+          <p class="text-xs text-slate-500">Restore data from a previously exported CONNETsto backup file.</p>
+          <input type="file" id="import-json-file" accept=".json" onchange="importDataJson(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-yellow-400 file:text-slate-950 hover:file:bg-yellow-300 cursor-pointer">
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+          <button onclick="resetToCleanState()" class="text-xs font-bold text-rose-600 hover:text-rose-700 px-3 py-2 rounded-lg hover:bg-rose-50">
+            Clear All Data (Start Fresh)
+          </button>
+          <button onclick="restoreDemoData()" class="text-xs font-bold text-slate-600 hover:text-slate-900 px-3 py-2 rounded-lg hover:bg-slate-100">
+            Load Demo Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- HIDDEN PRINT AREA FOR RECEIPTS & BARCODES  -->
+  <!-- ========================================== -->
+  <div id="print-area" class="hidden"></div>
+
+  <!-- ========================================== -->
+  <!-- APPLICATION LOGIC (JAVASCRIPT)             -->
+  <!-- ========================================== -->
+  <script>
+    // ==========================================
+    // 1. STATE MANAGEMENT & LOCALSTORAGE
+    // ==========================================
+    const STORAGE_KEY = 'connetsto_pos_repair_v1';
+
+    const todayStr = () => new Date().toISOString().split('T')[0];
+    const offsetDateStr = (daysOffset) => {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      return d.toISOString().split('T')[0];
+    };
+
+    function getDefaultDemoState() {
+      return {
+        counters: {
+          sku: 1006,
+          job: 4,
+          invoice: 1004
+        },
+        inventory: [
+          { id: 'p1', sku: 'SKU-1001', name: 'Apple 20W USB-C Power Adapter', category: 'Chargers & Cables', cost: 2800, price: 4200, stock: 18 },
+          { id: 'p2', sku: 'SKU-1002', name: 'Baseus Braided Type-C Fast Cable', category: 'Chargers & Cables', cost: 850, price: 1500, stock: 32 },
+          { id: 'p3', sku: 'SKU-1003', name: 'iPhone 13 / 14 Privacy Tempered Glass', category: 'Tempered Glass', cost: 350, price: 950, stock: 45 },
+          { id: 'p4', sku: 'SKU-1004', name: 'Samsung A54 Matte Shockproof Case', category: 'Back Covers', cost: 450, price: 1100, stock: 24 },
+          { id: 'p5', sku: 'SKU-1005', name: 'JBL Tune 110 Wired Earphones', category: 'Audio & Handsfree', cost: 1900, price: 2950, stock: 12 }
+        ],
+        invoices: [
+          {
+            id: 'INV-1001',
+            date: todayStr(),
+            customerName: 'Nimal Perera',
+            customerPhone: '0774512890',
+            items: [
+              { sku: 'SKU-1001', name: 'Apple 20W USB-C Power Adapter', qty: 1, cost: 2800, price: 4200 },
+              { sku: 'SKU-1003', name: 'iPhone 13 / 14 Privacy Tempered Glass', qty: 1, cost: 350, price: 950 }
+            ],
+            discount: 150,
+            total: 5000,
+            totalCost: 3150,
+            paymentType: 'CASH'
+          },
+          {
+            id: 'INV-1002',
+            date: offsetDateStr(-2),
+            customerName: 'Nimal Perera',
+            customerPhone: '0774512890',
+            items: [
+              { sku: 'SKU-1005', name: 'JBL Tune 110 Wired Earphones', qty: 2, cost: 1900, price: 2950 }
+            ],
+            discount: 0,
+            total: 5900,
+            totalCost: 3800,
+            paymentType: 'CASH'
+          },
+          {
+            id: 'INV-1003',
+            date: offsetDateStr(-1),
+            customerName: 'Saman Kumara',
+            customerPhone: '0719823411',
+            items: [
+              { sku: 'SKU-1002', name: 'Baseus Braided Type-C Fast Cable', qty: 2, cost: 850, price: 1500 },
+              { sku: 'SKU-1004', name: 'Samsung A54 Matte Shockproof Case', qty: 1, cost: 450, price: 1100 }
+            ],
+            discount: 100,
+            total: 4000,
+            totalCost: 2150,
+            paymentType: 'CREDIT'
+          }
+        ],
+        repairs: [
+          {
+            id: 'r1',
+            jobNumber: 'JOB-0001',
+            date: todayStr(),
+            customerName: 'Dilshan Silva',
+            customerPhone: '0763321987',
+            deviceModel: 'iPhone 12 Pro',
+            issue: 'Original OLED Display Replacement',
+            cost: 18500,
+            price: 24500,
+            status: 'Completed',
+            lockerRow: 'Locker 3',
+            lockerBox: 'Box 4',
+            handoverDate: null
+          },
+          {
+            id: 'r2',
+            jobNumber: 'JOB-0002',
+            date: todayStr(),
+            customerName: 'Tharindu Bandara',
+            customerPhone: '0758899123',
+            deviceModel: 'Samsung Galaxy S21',
+            issue: 'Charging IC & USB-C Port Repair',
+            cost: 3200,
+            price: 5500,
+            status: 'Started',
+            lockerRow: '',
+            lockerBox: '',
+            handoverDate: null
+          },
+          {
+            id: 'r3',
+            jobNumber: 'JOB-0003',
+            date: todayStr(),
+            customerName: 'Nimal Perera',
+            customerPhone: '0774512890',
+            deviceModel: 'Redmi Note 11',
+            issue: 'Battery Replacement (Original)',
+            cost: 2900,
+            price: 4800,
+            status: 'Handed Over',
+            lockerRow: 'Locker 1',
+            lockerBox: 'Box 2',
+            handoverDate: todayStr()
+          }
+        ],
+        credits: [
+          {
+            id: 'c1',
+            invoiceId: 'INV-1003',
+            customerName: 'Saman Kumara',
+            customerPhone: '0719823411',
+            dueDate: offsetDateStr(3),
+            originalAmount: 4000,
+            outstandingAmount: 4000
+          },
+          {
+            id: 'c2',
+            invoiceId: 'INV-0998',
+            customerName: 'Chathura Jayasinghe',
+            customerPhone: '0785544321',
+            dueDate: offsetDateStr(-2),
+            originalAmount: 7500,
+            outstandingAmount: 3500
+          }
+        ]
+      };
+    }
+
+    let appState = loadState();
+    let cart = [];
+    let currentPaymentMode = 'CASH';
+    let currentRepairFilter = 'ALL';
+    let currentReportPeriod = 'DAY';
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let activeDetailJobId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.inventory && parsed.repairs) return parsed;
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+      const def = getDefaultDemoState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+      return def;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        updateHeaderBadges();
+      } catch (e) {
+        showToast('Storage warning: Could not save to browser storage.', 'error');
+      }
+    }
+
+    // ==========================================
+    // 2. UTILITY HELPERS
+    // ==========================================
+    function formatLKR(num) {
+      const val = Number(num) || 0;
+      return 'Rs. ' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white border-rose-700'
+        : type === 'info'
+        ? 'bg-slate-900 text-yellow-400 border-slate-700'
+        : 'bg-emerald-600 text-white border-emerald-700';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-xs font-bold flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 ${colors}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function updateHeaderBadges() {
+      const activeRepairs = appState.repairs.filter(r => r.status !== 'Handed Over').length;
+      document.getElementById('nav-repair-badge').textContent = activeRepairs;
+
+      const unpaidCredits = appState.credits.filter(c => c.outstandingAmount > 0).length;
+      document.getElementById('menu-credit-badge').textContent = unpaidCredits;
+    }
+
+    // ==========================================
+    // 3. NAVIGATION & THREE-DOTS MENU
+    // ==========================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isActive = btn.getAttribute('data-tab') === tabName;
+        if (isActive) {
+          btn.classList.add('bg-yellow-400', 'text-slate-950', 'shadow-sm');
+          btn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/50');
+        } else {
+          btn.classList.remove('bg-yellow-400', 'text-slate-950', 'shadow-sm');
+          btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/50');
+        }
+      });
+
+      if (tabName === 'pos') {
+        populatePosCategories();
+        renderPosProducts();
+        renderCart();
+        updateCustomerSuggestions();
+      } else if (tabName === 'repair') {
+        renderRepairJobs();
+      } else if (tabName === 'inventory') {
+        renderInventoryTable();
+      } else if (tabName === 'report') {
+        renderEveningReport();
+      } else if (tabName === 'loyalty') {
+        renderLoyaltyCustomers();
+      } else if (tabName === 'credit') {
+        renderCreditCustomers();
+      }
+
+      lucide.createIcons();
+    }
+
+    function toggleThreeDotsMenu(e) {
+      e.stopPropagation();
+      document.getElementById('three-dots-menu').classList.toggle('hidden');
+    }
+
+    function closeThreeDotsMenu() {
+      document.getElementById('three-dots-menu').classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('three-dots-menu');
+      const btn = document.getElementById('three-dots-btn');
+      if (menu && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    // ==========================================
+    // 4. POS & BILLING MODULE
+    // ==========================================
+    function populatePosCategories() {
+      const select = document.getElementById('pos-category-filter');
+      const currentVal = select.value;
+      const categories = [...new Set(appState.inventory.map(p => p.category))];
+      select.innerHTML = `<option value="ALL">All Categories</option>` +
+        categories.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (categories.includes(currentVal)) select.value = currentVal;
+    }
+
+    function updateCustomerSuggestions() {
+      const names = new Set();
+      appState.invoices.forEach(inv => { if (inv.customerName) names.add(inv.customerName); });
+      appState.repairs.forEach(rep => { if (rep.customerName) names.add(rep.customerName); });
+      const dl = document.getElementById('customer-suggestions');
+      dl.innerHTML = [...names].map(n => `<option value="${n}">`).join('');
+    }
+
+    function renderPosProducts() {
+      const query = document.getElementById('pos-search').value.toLowerCase().trim();
+      const cat = document.getElementById('pos-category-filter').value;
+      const grid = document.getElementById('pos-product-grid');
+
+      const filtered = appState.inventory.filter(p => {
+        const matchesCat = cat === 'ALL' || p.category === cat;
+        const matchesQuery = p.name.toLowerCase().includes(query) ||
+                             p.sku.toLowerCase().includes(query) ||
+                             p.category.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm">No products match your search.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(prod => {
+        const outOfStock = prod.stock <= 0;
+        return `
+          <button type="button" onclick="addToCart('${prod.id}')" ${outOfStock ? 'disabled' : ''}
+            class="text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between ${
+              outOfStock
+                ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed'
+                : 'bg-white border-slate-200 hover:border-yellow-400 hover:shadow-md active:scale-[0.99]'
+            }">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${prod.sku}</span>
+                <span class="text-[11px] font-semibold ${prod.stock <= 3 ? 'text-rose-600' : 'text-emerald-600'}">
+                  ${outOfStock ? 'Out of Stock' : `Stock: ${prod.stock}`}
+                </span>
+              </div>
+              <h3 class="font-bold text-sm text-slate-900 line-clamp-2 mt-1">${prod.name}</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">${prod.category}</p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
+              <span class="font-mono font-extrabold text-sm text-slate-900">${formatLKR(prod.price)}</span>
+              <span class="text-xs font-bold text-amber-600 flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function addToCart(productId) {
+      const prod = appState.inventory.find(p => p.id === productId);
+      if (!prod) return;
+      if (prod.stock <= 0) {
+        showToast('Item is out of stock!', 'error');
+        return;
+      }
+
+      const existing = cart.find(item => item.productId === productId);
+      if (existing) {
+        if (existing.qty + 1 > prod.stock) {
+          showToast(`Only ${prod.stock} units available in stock.`, 'error');
+          return;
+        }
+        existing.qty += 1;
+      } else {
+        cart.push({
+          productId: prod.id,
+          sku: prod.sku,
+          name: prod.name,
+          cost: prod.cost,
+          price: prod.price,
+          qty: 1
+        });
+      }
+      renderCart();
+    }
+
+    function updateCartQty(productId, delta) {
+      const idx = cart.findIndex(i => i.productId === productId);
+      if (idx === -1) return;
+      const prod = appState.inventory.find(p => p.id === productId);
+      const newQty = cart[idx].qty + delta;
+
+      if (newQty <= 0) {
+        cart.splice(idx, 1);
+      } else if (prod && newQty > prod.stock) {
+        showToast(`Maximum available stock is ${prod.stock}.`, 'error');
+        return;
+      } else {
+        cart[idx].qty = newQty;
+      }
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      document.getElementById('pos-discount').value = 0;
+      renderCart();
+    }
+
+    function renderCart() {
+      document.getElementById('pos-next-invoice-id').textContent = `INV-${appState.counters.invoice}`;
+      const container = document.getElementById('pos-cart-items');
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            <p class="text-xs font-semibold text-slate-400">Cart is empty</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Select products or scan a barcode to begin</p>
+          </div>
+        `;
+        updateCartTotals();
+        return;
+      }
+
+      container.innerHTML = cart.map(item => `
+        <div class="flex items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-slate-900 truncate">${item.name}</p>
+            <p class="text-[11px] font-mono text-slate-500">${item.sku} • ${formatLKR(item.price)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="updateCartQty('${item.productId}', -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center text-slate-700 hover:bg-slate-100 font-bold">-</button>
+            <span class="w-6 text-center text-xs font-mono font-bold">${item.qty}</span>
+            <button onclick="updateCartQty('${item.productId}', 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center text-slate-700 hover:bg-slate-100 font-bold">+</button>
+          </div>
+          <div class="text-right font-mono text-xs font-extrabold text-slate-900 w-20 shrink-0">
+            ${formatLKR(item.price * item.qty)}
+          </div>
+        </div>
+      `).join('');
+
+      updateCartTotals();
+    }
+
+    function updateCartTotals() {
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+      const discount = Math.max(0, Number(document.getElementById('pos-discount').value) || 0);
+      const grandTotal = Math.max(0, subtotal - discount);
+
+      document.getElementById('pos-subtotal').textContent = formatLKR(subtotal);
+      document.getElementById('pos-grand-total').textContent = formatLKR(grandTotal);
+    }
+
+    function setPaymentMode(mode) {
+      currentPaymentMode = mode;
+      const cashBtn = document.getElementById('pay-mode-cash');
+      const creditBtn = document.getElementById('pay-mode-credit');
+      const dateBox = document.getElementById('pos-credit-date-box');
+
+      if (mode === 'CASH') {
+        cashBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-900 bg-slate-900 text-yellow-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+        creditBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+        dateBox.classList.add('hidden');
+      } else {
+        creditBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-rose-600 bg-rose-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+        cashBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+        dateBox.classList.remove('hidden');
+        if (!document.getElementById('pos-credit-due-date').value) {
+          document.getElementById('pos-credit-due-date').value = offsetDateStr(7);
+        }
+      }
+    }
+
+    function completePosCheckout() {
+      if (cart.length === 0) {
+        showToast('Please add at least one product to the cart.', 'error');
+        return;
+      }
+
+      const custName = document.getElementById('pos-customer-name').value.trim() || 'Walk-in Customer';
+      const custPhone = document.getElementById('pos-customer-phone').value.trim();
+      const dueDate = document.getElementById('pos-credit-due-date').value;
+
+      if (currentPaymentMode === 'CREDIT') {
+        if (!document.getElementById('pos-customer-name').value.trim()) {
+          showToast('Customer Name is required for a Credit Sale.', 'error');
+          return;
+        }
+        if (!dueDate) {
+          showToast('Please select a Promised Payment Due Date.', 'error');
+          return;
+        }
+      }
+
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const discount = Math.max(0, Number(document.getElementById('pos-discount').value) || 0);
+      const grandTotal = Math.max(0, subtotal - discount);
+      const totalCost = cart.reduce((sum, i) => sum + i.cost * i.qty, 0);
+
+      const invoiceId = `INV-${appState.counters.invoice++}`;
+      const newInvoice = {
+        id: invoiceId,
+        date: todayStr(),
+        customerName: custName,
+        customerPhone: custPhone,
+        items: cart.map(c => ({ ...c })),
+        discount,
+        total: grandTotal,
+        totalCost,
+        paymentType: currentPaymentMode
+      };
+
+      // Deduct inventory stock
+      cart.forEach(item => {
+        const invProd = appState.inventory.find(p => p.id === item.productId);
+        if (invProd) {
+          invProd.stock = Math.max(0, invProd.stock - item.qty);
+        }
+      });
+
+      appState.invoices.unshift(newInvoice);
+
+      // If Credit Sale, register in Credit Customers
+      if (currentPaymentMode === 'CREDIT') {
+        appState.credits.unshift({
+          id: 'cred-' + Date.now(),
+          invoiceId: invoiceId,
+          customerName: custName,
+          customerPhone: custPhone || 'N/A',
+          dueDate: dueDate,
+          originalAmount: grandTotal,
+          outstandingAmount: grandTotal
+        });
+      }
+
+      saveState();
+      printPosReceipt(newInvoice);
+
+      // Reset form
+      cart = [];
+      document.getElementById('pos-customer-name').value = '';
+      document.getElementById('pos-customer-phone').value = '';
+      document.getElementById('pos-discount').value = 0;
+      setPaymentMode('CASH');
+      renderPosProducts();
+      renderCart();
+      showToast(`Invoice ${invoiceId} saved & sent to printer!`);
+    }
+
+    function printPosReceipt(invoice) {
+      const printArea = document.getElementById('print-area');
+      const itemsHtml = invoice.items.map(i => `
+        <tr>
+          <td style="padding:4px 0; border-bottom:1px dashed #ccc;">
+            <div style="font-weight:700;">${i.name}</div>
+            <div style="font-size:11px; color:#555;">${i.sku} x ${i.qty} @ ${i.price.toFixed(2)}</div>
+          </td>
+          <td style="padding:4px 0; border-bottom:1px dashed #ccc; text-align:right; font-weight:700;">
+            ${(i.price * i.qty).toFixed(2)}
+          </td>
+        </tr>
+      `).join('');
+
+      printArea.innerHTML = `
+        <div style="max-width:320px; margin:0 auto; font-family:'Courier New', monospace; color:#000;">
+          <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:8px;">
+            <h2 style="margin:0; font-size:20px; font-weight:900; letter-spacing:1px;">CONNETsto</h2>
+            <p style="margin:2px 0; font-size:11px;">Mobile Sales & Repair Center</p>
+            <p style="margin:0; font-size:10px;">Kurundugahahethepma • Elpitiya • Pannipitiya</p>
+          </div>
+          <div style="font-size:11px; margin-bottom:8px;">
+            <div><strong>Invoice:</strong> ${invoice.id}</div>
+            <div><strong>Date:</strong> ${invoice.date}</div>
+            <div><strong>Customer:</strong> ${invoice.customerName}</div>
+            ${invoice.customerPhone ? `<div><strong>Phone:</strong> ${invoice.customerPhone}</div>` : ''}
+            <div><strong>Payment:</strong> ${invoice.paymentType}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:8px;">
+            <thead>
+              <tr style="border-top:1px solid #000; border-bottom:1px solid #000;">
+                <th style="text-align:left; padding:4px 0;">Item</th>
+                <th style="text-align:right; padding:4px 0;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>${itemsHtml}</tbody>
+          </table>
+          <div style="font-size:12px; text-align:right; space-y:2px;">
+            ${invoice.discount > 0 ? `<div>Discount: -Rs. ${invoice.discount.toFixed(2)}</div>` : ''}
+            <div style="font-size:15px; font-weight:900; border-top:1px solid #000; padding-top:4px; margin-top:4px;">
+              TOTAL: Rs. ${invoice.total.toFixed(2)}
+            </div>
+          </div>
+          <div style="text-align:center; margin-top:14px; padding-top:8px; border-top:1px dashed #000; font-size:11px;">
+            Thank you for choosing CONNETsto!
+          </div>
+        </div>
+      `;
+
+      printArea.classList.remove('hidden');
+      window.print();
+      setTimeout(() => printArea.classList.add('hidden'), 500);
+    }
+
+    // ==========================================
+    // 5. REPAIR WORKBENCH MODULE
+    // ==========================================
+    function formatJobNumber(num) {
+      return 'JOB-' + String(num).padStart(4, '0');
+    }
+
+    function openNewRepairModal() {
+      const nextJobNo = formatJobNumber(appState.counters.job);
+      document.getElementById('repair-form-job-no').textContent = nextJobNo;
+      document.getElementById('rep-date').value = todayStr();
+      document.getElementById('rep-cust-name').value = '';
+      document.getElementById('rep-cust-phone').value = '';
+      document.getElementById('rep-device-model').value = '';
+      document.getElementById('rep-issue').value = '';
+      document.getElementById('rep-cost').value = '';
+      document.getElementById('rep-price').value = '';
+
+      JsBarcode('#repair-form-barcode-preview', nextJobNo, {
+        format: 'CODE128',
+        width: 1.6,
+        height: 36,
+        displayValue: true,
+        fontSize: 11,
+        margin: 2
+      });
+
+      openModal('modal-new-repair');
+    }
+
+    function saveNewRepairJob(e) {
+      e.preventDefault();
+      const jobNumber = formatJobNumber(appState.counters.job++);
+      const newJob = {
+        id: 'rep-' + Date.now(),
+        jobNumber,
+        date: document.getElementById('rep-date').value || todayStr(),
+        customerName: document.getElementById('rep-cust-name').value.trim(),
+        customerPhone: document.getElementById('rep-cust-phone').value.trim(),
+        deviceModel: document.getElementById('rep-device-model').value.trim(),
+        issue: document.getElementById('rep-issue').value.trim(),
+        cost: Number(document.getElementById('rep-cost').value) || 0,
+        price: Number(document.getElementById('rep-price').value) || 0,
+        status: 'In Progress',
+        lockerRow: '',
+        lockerBox: '',
+        handoverDate: null
+      };
+
+      appState.repairs.unshift(newJob);
+      saveState();
+      closeModal('modal-new-repair');
+      renderRepairJobs();
+      showToast(`Repair ${jobNumber} created (In Progress).`);
+    }
+
+    function setRepairFilter(filter) {
+      currentRepairFilter = filter;
+      document.querySelectorAll('.repair-filter-btn').forEach(btn => {
+        if (btn.getAttribute('data-rfilter') === filter) {
+          btn.className = 'repair-filter-btn active px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-yellow-400';
+        } else {
+          btn.className = 'repair-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+        }
+      });
+      renderRepairJobs();
+    }
+
+    function renderRepairJobs() {
+      const query = document.getElementById('repair-search').value.toLowerCase().trim();
+      const container = document.getElementById('repair-jobs-list');
+
+      const filtered = appState.repairs.filter(job => {
+        const matchesFilter = currentRepairFilter === 'ALL' || job.status === currentRepairFilter;
+        const matchesQuery = job.jobNumber.toLowerCase().includes(query) ||
+                             job.customerName.toLowerCase().includes(query) ||
+                             job.customerPhone.toLowerCase().includes(query) ||
+                             job.deviceModel.toLowerCase().includes(query);
+        return matchesFilter && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">No repair jobs found matching your filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(job => {
+        let statusBadge = '';
+        if (job.status === 'In Progress') {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">In Progress</span>`;
+        } else if (job.status === 'Started') {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-600 animate-ping"></span> Started</span>`;
+        } else if (job.status === 'Completed') {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Ready for Pickup</span>`;
+        } else {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700">Handed Over</span>`;
+        }
+
+        const locationBadge = (job.lockerRow || job.lockerBox)
+          ? `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-yellow-400/20 border border-yellow-400/50 text-slate-900 text-xs font-extrabold">
+               <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-700"></i>
+               <span>${job.lockerRow} • ${job.lockerBox}</span>
+             </div>`
+          : '';
+
+        // Workflow Action Buttons
+        let actionButtons = '';
+        if (job.status === 'In Progress') {
+          actionButtons = `
+            <button onclick="startRepairJob('${job.id}')" class="flex-1 py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i> Start
+            </button>
+            <button onclick="openEndRepairModal('${job.id}')" class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-yellow-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> End
+            </button>
+          `;
+        } else if (job.status === 'Started') {
+          actionButtons = `
+            <button onclick="openEndRepairModal('${job.id}')" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> End & Assign Locker
+            </button>
+          `;
+        } else if (job.status === 'Completed') {
+          actionButtons = `
+            <button onclick="handoverRepairJob('${job.id}')" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all">
+              <i data-lucide="check-square" class="w-4 h-4"></i> Handover & Print Bill
+            </button>
+          `;
+        } else {
+          actionButtons = `
+            <button onclick="printRepairHandoverBill('${job.id}')" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Reprint Customer Bill
+            </button>
+          `;
+        }
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between hover:border-slate-300 transition-all">
+            <div>
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <button onclick="openJobDetailsModal('${job.id}')" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-yellow-400 font-mono font-extrabold text-xs tracking-wide transition-colors" title="Tap to view job details & locker location">
+                  ${job.jobNumber}
+                </button>
+                ${statusBadge}
+              </div>
+
+              <div class="mt-3 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-sm text-slate-900">${job.deviceModel}</h3>
+                  <span class="text-[11px] text-slate-400">${job.date}</span>
+                </div>
+                <p class="text-xs text-slate-600 line-clamp-2">${job.issue}</p>
+                <div class="pt-1 flex items-center justify-between text-xs text-slate-500">
+                  <span class="font-semibold text-slate-700">${job.customerName}</span>
+                  <span class="font-mono">${job.customerPhone}</span>
+                </div>
+                ${locationBadge}
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Customer Charge:</span>
+                <span class="font-mono font-extrabold text-sm text-slate-900">${formatLKR(job.price)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                ${actionButtons}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function startRepairJob(jobId) {
+      const job = appState.repairs.find(r => r.id === jobId);
+      if (!job) return;
+      job.status = 'Started';
+      saveState();
+      renderRepairJobs();
+      if (activeDetailJobId === jobId) openJobDetailsModal(jobId);
+      showToast(`${job.jobNumber} marked as Started.`, 'info');
+    }
+
+    function openEndRepairModal(jobId) {
+      const job = appState.repairs.find(r => r.id === jobId);
+      if (!job) return;
+      document.getElementById('end-repair-id').value = job.id;
+      document.getElementById('end-repair-subtitle').textContent = `${job.jobNumber} • ${job.deviceModel}`;
+      document.getElementById('end-locker-row').value = job.lockerRow || '';
+      document.getElementById('end-locker-box').value = job.lockerBox || '';
+      closeModal('modal-job-details');
+      openModal('modal-end-repair');
+    }
+
+    function confirmEndRepair(e) {
+      e.preventDefault();
+      const jobId = document.getElementById('end-repair-id').value;
+      const job = appState.repairs.find(r => r.id === jobId);
+      if (!job) return;
+
+      job.lockerRow = document.getElementById('end-locker-row').value.trim();
+      job.lockerBox = document.getElementById('end-locker-box').value.trim();
+      job.status = 'Completed';
+
+      saveState();
+      closeModal('modal-end-repair');
+      renderRepairJobs();
+      showToast(`${job.jobNumber} finished & stored in ${job.lockerRow}, ${job.lockerBox}.`);
+    }
+
+    function openJobDetailsModal(jobId) {
+      const job = appState.repairs.find(r => r.id === jobId);
+      if (!job) return;
+      activeDetailJobId = job.id;
+
+      document.getElementById('detail-job-no').textContent = job.jobNumber;
+      document.getElementById('detail-job-status').textContent = job.status;
+      document.getElementById('detail-cust-name').textContent = job.customerName;
+      document.getElementById('detail-cust-phone').textContent = job.customerPhone;
+      document.getElementById('detail-device').textContent = job.deviceModel;
+      document.getElementById('detail-date').textContent = job.date;
+      document.getElementById('detail-issue').textContent = job.issue;
+      document.getElementById('detail-cost').textContent = formatLKR(job.cost);
+      document.getElementById('detail-price').textContent = formatLKR(job.price);
+
+      const locBanner = document.getElementById('detail-location-banner');
+      const locText = document.getElementById('detail-location-text');
+      if (job.lockerRow || job.lockerBox) {
+        locBanner.className = 'p-4 rounded-xl bg-emerald-50 border-2 border-emerald-400 flex items-center gap-3.5';
+        locText.textContent = `${job.lockerRow} — ${job.lockerBox}`;
+      } else {
+        locBanner.className = 'p-4 rounded-xl bg-amber-50 border-2 border-amber-300 flex items-center gap-3.5';
+        locText.textContent = 'Not stored in locker yet (Technician Bench)';
+      }
+
+      JsBarcode('#detail-job-barcode', job.jobNumber, {
+        format: 'CODE128',
+        width: 2,
+        height: 45,
+        displayValue: true,
+        fontSize: 13
+      });
+
+      const actionsDiv = document.getElementById('detail-modal-actions');
+      if (job.status === 'In Progress') {
+        actionsDiv.innerHTML = `
+          <button onclick="startRepairJob('${job.id}')" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Start Repair</button>
+          <button onclick="openEndRepairModal('${job.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">End & Assign Locker</button>
+        `;
+      } else if (job.status === 'Started') {
+        actionsDiv.innerHTML = `
+          <button onclick="openEndRepairModal('${job.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">End & Assign Locker</button>
+        `;
+      } else if (job.status === 'Completed') {
+        actionsDiv.innerHTML = `
+          <button onclick="handoverRepairJob('${job.id}')" class="px-4 py-2.5 rounded-xl bg-yellow-400 text-slate-950 text-xs font-extrabold">Handover & Print Bill</button>
+        `;
+      } else {
+        actionsDiv.innerHTML = `
+          <button onclick="printRepairHandoverBill('${job.id}')" class="px-4 py-2 rounded-xl bg-slate-900 text-yellow-400 text-xs font-bold">Print Customer Bill</button>
+        `;
+      }
+
+      openModal('modal-job-details');
+    }
+
+    function printJobSticker() {
+      const job = appState.repairs.find(r => r.id === activeDetailJobId);
+      if (!job) return;
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = `
+        <div style="width:240px; margin:0 auto; text-align:center; font-family:sans-serif; border:1px solid #000; padding:8px;">
+          <div style="font-weight:900; font-size:13px;">CONNETsto REPAIR</div>
+          <div style="font-size:11px; margin:2px 0;">${job.customerName} • ${job.customerPhone}</div>
+          <div style="font-size:11px; font-weight:700;">${job.deviceModel}</div>
+          <svg id="print-job-sticker-svg" style="margin:4px auto;"></svg>
+        </div>
+      `;
+      JsBarcode('#print-job-sticker-svg', job.jobNumber, {
+        format: 'CODE128',
+        width: 1.8,
+        height: 40,
+        displayValue: true,
+        fontSize: 12
+      });
+      printArea.classList.remove('hidden');
+      window.print();
+      setTimeout(() => printArea.classList.add('hidden'), 500);
+    }
+
+    function handoverRepairJob(jobId) {
+      const job = appState.repairs.find(r => r.id === jobId);
+      if (!job) return;
+      job.status = 'Handed Over';
+      job.handoverDate = todayStr();
+      saveState();
+      closeModal('modal-job-details');
+      renderRepairJobs();
+      printRepairHandoverBill(job.id);
+      showToast(`${job.jobNumber} handed over & customer bill printed!`);
+    }
+
+    function printRepairHandoverBill(jobId) {
+      const job = appState.repairs.find(r => r.id === jobId);
+      if (!job) return;
+      const printArea = document.getElementById('print-area');
+
+      // Strictly NO internal cost or profit shown on customer handover bill
+      printArea.innerHTML = `
+        <div style="max-width:320px; margin:0 auto; font-family:'Courier New', monospace; color:#000;">
+          <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:8px;">
+            <h2 style="margin:0; font-size:20px; font-weight:900; letter-spacing:1px;">CONNETsto</h2>
+            <p style="margin:2px 0; font-size:11px;">Authorized Mobile Repair & Service</p>
+            <p style="margin:0; font-size:10px;">Kurundugahahethepma • Elpitiya • Pannipitiya</p>
+          </div>
+          <div style="text-align:center; font-weight:900; font-size:13px; background:#eee; padding:4px; margin-bottom:8px;">
+            REPAIR SERVICE RECEIPT
+          </div>
+          <div style="font-size:12px; line-height:1.5; margin-bottom:10px;">
+            <div><strong>Job Number:</strong> ${job.jobNumber}</div>
+            <div><strong>Date:</strong> ${job.handoverDate || todayStr()}</div>
+            <div><strong>Customer:</strong> ${job.customerName}</div>
+            <div><strong>Phone:</strong> ${job.customerPhone}</div>
+            <div><strong>Device:</strong> ${job.deviceModel}</div>
+            <div><strong>Service / Issue:</strong> ${job.issue}</div>
+          </div>
+          <div style="border-top:1px solid #000; border-bottom:2px solid #000; padding:8px 0; margin:8px 0; display:flex; justify-content:space-between; font-size:15px; font-weight:900;">
+            <span>TOTAL PAID:</span>
+            <span>Rs. ${job.price.toFixed(2)}</span>
+          </div>
+          <div style="text-align:center; margin-top:12px; font-size:11px;">
+            Thank you for trusting CONNETsto!
+          </div>
+        </div>
+      `;
+
+      printArea.classList.remove('hidden');
+      window.print();
+      setTimeout(() => printArea.classList.add('hidden'), 500);
+    }
+
+    // ==========================================
+    // 6. INVENTORY & BARCODE GENERATOR MODULE
+    // ==========================================
+    function formatSkuNumber(num) {
+      return 'SKU-' + String(num);
+    }
+
+    function openProductModal(editId = null) {
+      document.getElementById('prod-edit-id').value = editId || '';
+      if (editId) {
+        const prod = appState.inventory.find(p => p.id === editId);
+        if (!prod) return;
+        document.getElementById('product-modal-title').textContent = 'Edit Inventory Product';
+        document.getElementById('prod-sku-display').textContent = prod.sku;
+        document.getElementById('prod-name').value = prod.name;
+        document.getElementById('prod-category').value = prod.category;
+        document.getElementById('prod-stock').value = prod.stock;
+        document.getElementById('prod-cost').value = prod.cost;
+        document.getElementById('prod-price').value = prod.price;
+        JsBarcode('#prod-barcode-preview', prod.sku, { format: 'CODE128', width: 1.5, height: 35, displayValue: true, fontSize: 11, margin: 0 });
+      } else {
+        const nextSku = formatSkuNumber(appState.counters.sku);
+        document.getElementById('product-modal-title').textContent = 'Add Inventory Product';
+        document.getElementById('prod-sku-display').textContent = nextSku;
+        document.getElementById('prod-name').value = '';
+        document.getElementById('prod-category').value = '';
+        document.getElementById('prod-stock').value = 10;
+        document.getElementById('prod-cost').value = '';
+        document.getElementById('prod-price').value = '';
+        JsBarcode('#prod-barcode-preview', nextSku, { format: 'CODE128', width: 1.5, height: 35, displayValue: true, fontSize: 11, margin: 0 });
+      }
+      openModal('modal-product');
+    }
+
+    function saveInventoryProduct(e) {
+      e.preventDefault();
+      const editId = document.getElementById('prod-edit-id').value;
+      const name = document.getElementById('prod-name').value.trim();
+      const category = document.getElementById('prod-category').value.trim();
+      const stock = Math.max(0, parseInt(document.getElementById('prod-stock').value, 10) || 0);
+      const cost = Math.max(0, parseFloat(document.getElementById('prod-cost').value) || 0);
+      const price = Math.max(0, parseFloat(document.getElementById('prod-price').value) || 0);
+
+      if (editId) {
+        const prod = appState.inventory.find(p => p.id === editId);
+        if (prod) {
+          prod.name = name;
+          prod.category = category;
+          prod.stock = stock;
+          prod.cost = cost;
+          prod.price = price;
+          showToast(`Updated ${prod.sku} (${prod.name}).`);
+        }
+      } else {
+        const sku = formatSkuNumber(appState.counters.sku++);
+        appState.inventory.unshift({
+          id: 'prod-' + Date.now(),
+          sku,
+          name,
+          category,
+          cost,
+          price,
+          stock
+        });
+        showToast(`Added ${name} with auto SKU ${sku}!`);
+      }
+
+      saveState();
+      closeModal('modal-product');
+      renderInventoryTable();
+      populatePosCategories();
+      renderPosProducts();
+    }
+
+    function renderInventoryTable() {
+      const query = document.getElementById('inv-search').value.toLowerCase().trim();
+      const tbody = document.getElementById('inventory-table-body');
+      const filtered = appState.inventory.filter(p =>
+        p.name.toLowerCase().includes(query) ||
+        p.sku.toLowerCase().includes(query) ||
+        p.category.toLowerCase().includes(query)
+      );
+
+      document.getElementById('inv-total-count').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">No inventory products found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(prod => `
+        <tr class="hover:bg-slate-50/80 transition-colors">
+          <td class="py-3 px-4 font-mono font-extrabold text-slate-900">${prod.sku}</td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${prod.name}</div>
+            <div class="text-xs text-slate-400">${prod.category}</div>
+          </td>
+          <td class="py-3 px-4">
+            <svg class="inv-barcode-svg" data-sku="${prod.sku}"></svg>
+          </td>
+          <td class="py-3 px-4 text-right font-mono text-slate-600">${formatLKR(prod.cost)}</td>
+          <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">${formatLKR(prod.price)}</td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${prod.stock <= 3 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+              ${prod.stock}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="printSingleProductBarcode('${prod.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-yellow-400 text-xs font-bold inline-flex items-center gap-1" title="Print Thermal Barcode Label">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                <span>Print Barcode</span>
+              </button>
+              <button onclick="openProductModal('${prod.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700" title="Edit Product">
+                <i data-lucide="edit-3" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      // Render real JsBarcode SVGs for each row
+      document.querySelectorAll('.inv-barcode-svg').forEach(svg => {
+        const sku = svg.getAttribute('data-sku');
+        JsBarcode(svg, sku, {
+          format: 'CODE128',
+          width: 1.4,
+          height: 32,
+          displayValue: true,
+          fontSize: 10,
+          margin: 0
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function printSingleProductBarcode(prodId) {
+      const prod = appState.inventory.find(p => p.id === prodId);
+      if (!prod) return;
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = `
+        <div style="width:220px; margin:0 auto; text-align:center; font-family:sans-serif; border:1px solid #000; padding:8px;">
+          <div style="font-weight:900; font-size:12px; letter-spacing:0.5px;">CONNETsto</div>
+          <div style="font-size:11px; font-weight:600; margin:2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${prod.name}</div>
+          <svg id="single-barcode-print-svg" style="margin:2px auto;"></svg>
+          <div style="font-weight:900; font-size:13px; margin-top:2px;">Rs. ${prod.price.toFixed(2)}</div>
+        </div>
+      `;
+      JsBarcode('#single-barcode-print-svg', prod.sku, {
+        format: 'CODE128',
+        width: 1.7,
+        height: 40,
+        displayValue: true,
+        fontSize: 12,
+        margin: 2
+      });
+      printArea.classList.remove('hidden');
+      window.print();
+      setTimeout(() => printArea.classList.add('hidden'), 500);
+    }
+
+    function printAllInventoryBarcodes() {
+      if (appState.inventory.length === 0) return;
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; font-family:sans-serif;">
+          ${appState.inventory.map((prod, idx) => `
+            <div style="border:1px dashed #333; padding:8px; text-align:center;">
+              <div style="font-weight:900; font-size:11px;">CONNETsto</div>
+              <div style="font-size:10px; margin:2px 0;">${prod.name}</div>
+              <svg id="bulk-bc-${idx}" style="margin:0 auto;"></svg>
+              <div style="font-weight:800; font-size:11px;">Rs. ${prod.price.toFixed(2)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      appState.inventory.forEach((prod, idx) => {
+        JsBarcode(`#bulk-bc-${idx}`, prod.sku, {
+          format: 'CODE128',
+          width: 1.4,
+          height: 34,
+          displayValue: true,
+          fontSize: 11,
+          margin: 2
+        });
+      });
+      printArea.classList.remove('hidden');
+      window.print();
+      setTimeout(() => printArea.classList.add('hidden'), 500);
+    }
+
+    // ==========================================
+    // 7. UNIVERSAL BARCODE SCANNER (USB + CAMERA)
+    // ==========================================
+    function openScannerModal() {
+      openModal('modal-scanner');
+      const input = document.getElementById('hardware-scanner-input');
+      input.value = '';
+      setTimeout(() => input.focus(), 100);
+    }
+
+    async function closeScannerModal() {
+      await stopCameraScanner();
+      closeModal('modal-scanner');
+    }
+
+    function handleManualScanSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('hardware-scanner-input').value.trim();
+      if (code) {
+        processScannedBarcode(code);
+      }
+    }
+
+    function processScannedBarcode(rawCode) {
+      const code = rawCode.trim().toUpperCase();
+      closeScannerModal();
+
+      // 1. Check if it matches a Repair Job Number (e.g., JOB-0001)
+      const matchedJob = appState.repairs.find(r => r.jobNumber.toUpperCase() === code);
+      if (matchedJob) {
+        switchTab('repair');
+        openJobDetailsModal(matchedJob.id);
+        showToast(`Opened Repair Job ${matchedJob.jobNumber}`, 'info');
+        return;
+      }
+
+      // 2. Check if it matches an Inventory SKU (e.g., SKU-1001)
+      const matchedProd = appState.inventory.find(p => p.sku.toUpperCase() === code);
+      if (matchedProd) {
+        switchTab('pos');
+        addToCart(matchedProd.id);
+        showToast(`Scanned ${matchedProd.sku}: Added "${matchedProd.name}" to POS Cart!`);
+        return;
+      }
+
+      showToast(`No product or repair job found for barcode: ${code}`, 'error');
+    }
+
+    async function toggleCameraScanner() {
+      if (isCameraRunning) {
+        await stopCameraScanner();
+      } else {
+        await startCameraScanner();
+      }
+    }
+
+    async function startCameraScanner() {
+      const btn = document.getElementById('toggle-camera-btn');
+      const placeholder = document.getElementById('camera-placeholder-text');
+      try {
+        html5QrCode = new Html5Qrcode('camera-reader');
+        btn.textContent = 'Starting...';
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 120 } },
+          (decodedText) => {
+            processScannedBarcode(decodedText);
+          },
+          () => {}
+        );
+        isCameraRunning = true;
+        btn.textContent = 'Stop Camera';
+        btn.classList.replace('bg-yellow-400', 'bg-rose-600');
+        btn.classList.replace('text-slate-950', 'text-white');
+        if (placeholder) placeholder.classList.add('hidden');
+      } catch (err) {
+        showToast('Camera unavailable or permission denied. Use USB reader or manual entry.', 'error');
+        btn.textContent = 'Start Camera';
+      }
+    }
+
+    async function stopCameraScanner() {
+      const btn = document.getElementById('toggle-camera-btn');
+      const placeholder = document.getElementById('camera-placeholder-text');
+      if (html5QrCode && isCameraRunning) {
+        try {
+          await html5QrCode.stop();
+          html5QrCode.clear();
+        } catch (e) {}
+      }
+      isCameraRunning = false;
+      if (btn) {
+        btn.textContent = 'Start Camera';
+        btn.className = 'text-xs font-bold px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 transition-colors';
+      }
+      if (placeholder) placeholder.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 8. LOYALTY CUSTOMERS MODULE
+    // ==========================================
+    function resetLoyaltyDates() {
+      document.getElementById('loyalty-from-date').value = '';
+      document.getElementById('loyalty-to-date').value = '';
+      renderLoyaltyCustomers();
+    }
+
+    function renderLoyaltyCustomers() {
+      const fromDate = document.getElementById('loyalty-from-date').value;
+      const toDate = document.getElementById('loyalty-to-date').value;
+      const tbody = document.getElementById('loyalty-table-body');
+
+      const map = new Map();
+
+      const addRecord = (name, phone, date, amount) => {
+        if (!name || name.toLowerCase() === 'walk-in customer') return;
+        if (fromDate && date < fromDate) return;
+        if (toDate && date > toDate) return;
+
+        const key = name.toLowerCase().trim();
+        if (!map.has(key)) {
+          map.set(key, {
+            name: name.trim(),
+            phone: phone || '-',
+            invoiceCount: 0,
+            totalAmount: 0
+          });
+        }
+        const entry = map.get(key);
+        entry.invoiceCount += 1;
+        entry.totalAmount += Number(amount) || 0;
+        if (phone && entry.phone === '-') entry.phone = phone;
+      };
+
+      // Aggregate from POS Invoices
+      appState.invoices.forEach(inv => {
+        addRecord(inv.customerName, inv.customerPhone, inv.date, inv.total);
+      });
+
+      // Aggregate from Handed Over Repair Bills
+      appState.repairs.forEach(rep => {
+        if (rep.status === 'Handed Over') {
+          addRecord(rep.customerName, rep.customerPhone, rep.handoverDate || rep.date, rep.price);
+        }
+      });
+
+      const sorted = [...map.values()].sort((a, b) => b.totalAmount - a.totalAmount);
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400">No loyalty customer records found for the selected date range.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted.map((cust, index) => `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="py-3.5 px-4">
+            <span class="w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-extrabold ${
+              index === 0 ? 'bg-yellow-400 text-slate-950' : index === 1 ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-600'
+            }">#${index + 1}</span>
+          </td>
+          <td class="py-3.5 px-4 font-bold text-slate-900">${cust.name}</td>
+          <td class="py-3.5 px-4 font-mono text-xs text-slate-600">${cust.phone}</td>
+          <td class="py-3.5 px-4 text-center">
+            <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">${cust.invoiceCount}</span>
+          </td>
+          <td class="py-3.5 px-4 text-right font-mono font-extrabold text-slate-900">${formatLKR(cust.totalAmount)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ==========================================
+    // 9. CREDIT CUSTOMERS MODULE
+    // ==========================================
+    function calculateDueCountdown(dueDateStr) {
+      const today = new Date(todayStr() + 'T00:00:00');
+      const due = new Date(dueDateStr + 'T00:00:00');
+      const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        return { text: `Overdue by ${Math.abs(diffDays)} day(s)`, badgeClass: 'bg-rose-100 text-rose-700 border-rose-200' };
+      } else if (diffDays === 0) {
+        return { text: 'Due Today', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' };
+      } else {
+        return { text: `${diffDays} day(s) remaining`, badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200' };
+      }
+    }
+
+    function renderCreditCustomers() {
+      const container = document.getElementById('credit-customers-list');
+      const activeCredits = appState.credits.filter(c => c.outstandingAmount > 0);
+      const totalOutstanding = activeCredits.reduce((sum, c) => sum + c.outstandingAmount, 0);
+
+      document.getElementById('credit-total-outstanding').textContent = formatLKR(totalOutstanding);
+
+      if (activeCredits.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            <p class="text-sm font-bold text-slate-500">No Pending Credit Balances</p>
+            <p class="text-xs text-slate-400 mt-1">All customer credit invoices have been settled.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = activeCredits.map(cred => {
+        const countdown = calculateDueCountdown(cred.dueDate);
+        return `
+          <button type="button" onclick="openCreditPaymentModal('${cred.id}')"
+            class="text-left bg-white rounded-2xl border border-slate-200 hover:border-rose-400 hover:shadow-md p-4 transition-all flex flex-col justify-between group">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-slate-900 group-hover:text-rose-700 transition-colors">${cred.customerName}</h3>
+                  <p class="text-xs font-mono text-slate-500">${cred.customerPhone} • Ref: ${cred.invoiceId}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${countdown.badgeClass}">
+                  ${countdown.text}
+                </span>
+              </div>
+              <div class="mt-3 text-xs text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span>Promised Due Date: <strong class="text-slate-700">${cred.dueDate}</strong></span>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div>
+                <p class="text-[10px] font-bold uppercase text-slate-400">Outstanding Amount</p>
+                <p class="text-lg font-extrabold font-mono text-rose-700">${formatLKR(cred.outstandingAmount)}</p>
+              </div>
+              <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-yellow-400 text-xs font-bold group-hover:bg-rose-600 group-hover:text-white transition-colors">
+                Record Payment
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function openCreditPaymentModal(credId) {
+      const cred = appState.credits.find(c => c.id === credId);
+      if (!cred) return;
+      document.getElementById('credit-modal-id').value = cred.id;
+      document.getElementById('credit-modal-cust-name').textContent = `${cred.customerName} (${cred.customerPhone})`;
+      document.getElementById('credit-modal-due-info').textContent = `Promised Due Date: ${cred.dueDate}`;
+      document.getElementById('credit-modal-balance').textContent = formatLKR(cred.outstandingAmount);
+      document.getElementById('credit-pay-amount').value = cred.outstandingAmount;
+      document.getElementById('credit-pay-amount').max = cred.outstandingAmount;
+      openModal('modal-credit-payment');
+    }
+
+    function submitCreditPayment(e) {
+      e.preventDefault();
+      const credId = document.getElementById('credit-modal-id').value;
+      const paid = parseFloat(document.getElementById('credit-pay-amount').value) || 0;
+      const cred = appState.credits.find(c => c.id === credId);
+      if (!cred || paid <= 0) return;
+
+      cred.outstandingAmount = Math.max(0, cred.outstandingAmount - paid);
+      saveState();
+      closeModal('modal-credit-payment');
+      renderCreditCustomers();
+
+      if (cred.outstandingAmount === 0) {
+        showToast(`${cred.customerName}'s credit balance is now fully settled!`);
+      } else {
+        showToast(`Recorded ${formatLKR(paid)}. Remaining balance: ${formatLKR(cred.outstandingAmount)}.`);
+      }
+    }
+
+    // ==========================================
+    // 10. EVENING REPORT (DAY / WEEK / MONTH)
+    // ==========================================
+    function setReportPeriod(period) {
+      currentReportPeriod = period;
+      document.querySelectorAll('.report-period-btn').forEach(btn => {
+        if (btn.getAttribute('data-period') === period) {
+          btn.className = 'report-period-btn active px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 text-yellow-400 transition-all';
+        } else {
+          btn.className = 'report-period-btn px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+        }
+      });
+      renderEveningReport();
+    }
+
+    function isDateInPeriod(dateStr, refDateStr, period) {
+      if (!dateStr) return false;
+      const d = new Date(dateStr + 'T00:00:00');
+      const ref = new Date(refDateStr + 'T00:00:00');
+
+      if (period === 'DAY') {
+        return dateStr === refDateStr;
+      } else if (period === 'WEEK') {
+        // Last 7 days ending on refDateStr (inclusive)
+        const start = new Date(ref);
+        start.setDate(ref.getDate() - 6);
+        return d >= start && d <= ref;
+      } else if (period === 'MONTH') {
+        return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth();
+      }
+      return false;
+    }
+
+    function renderEveningReport() {
+      const refInput = document.getElementById('report-reference-date');
+      if (!refInput.value) refInput.value = todayStr();
+      const refDate = refInput.value;
+
+      const labelEl = document.getElementById('report-period-label');
+      if (currentReportPeriod === 'DAY') {
+        labelEl.textContent = `Daily Evening Report — ${refDate}`;
+      } else if (currentReportPeriod === 'WEEK') {
+        labelEl.textContent = `Weekly Report (7 Days ending ${refDate})`;
+      } else {
+        labelEl.textContent = `Monthly Report (${refDate.slice(0, 7)})`;
+      }
+
+      // 1. Repairs Calculation (Only Handed Over jobs count toward collected revenue & profit)
+      const periodRepairs = appState.repairs.filter(r =>
+        r.status === 'Handed Over' && isDateInPeriod(r.handoverDate || r.date, refDate, currentReportPeriod)
+      );
+      const repairRevenue = periodRepairs.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
+      const repairCost = periodRepairs.reduce((sum, r) => sum + (Number(r.cost) || 0), 0);
+      const repairProfit = repairRevenue - repairCost;
+
+      // 2. Product Sales Calculation
+      const periodInvoices = appState.invoices.filter(inv =>
+        isDateInPeriod(inv.date, refDate, currentReportPeriod)
+      );
+      const salesRevenue = periodInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
+      const salesCost = periodInvoices.reduce((sum, inv) => sum + (Number(inv.totalCost) || 0), 0);
+      const salesProfit = salesRevenue - salesCost;
+
+      // Update UI Cards
+      document.getElementById('rep-repair-count').textContent = `${periodRepairs.length} Job(s)`;
+      document.getElementById('rep-repair-revenue').textContent = formatLKR(repairRevenue);
+      document.getElementById('rep-repair-profit').textContent = formatLKR(repairProfit);
+
+      document.getElementById('rep-sales-count').textContent = `${periodInvoices.length} Invoice(s)`;
+      document.getElementById('rep-sales-revenue').textContent = formatLKR(salesRevenue);
+      document.getElementById('rep-sales-profit').textContent = formatLKR(salesProfit);
+
+      // Grand Totals
+      document.getElementById('rep-grand-revenue').textContent = formatLKR(repairRevenue + salesRevenue);
+      document.getElementById('rep-grand-profit').textContent = formatLKR(repairProfit + salesProfit);
+    }
+
+    // ==========================================
+    // 11. DATA BACKUP, EXPORT, IMPORT & RESET
+    // ==========================================
+    function openBackupModal() {
+      openModal('modal-backup');
+    }
+
+    function exportDataJson() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `CONNETsto-Backup-${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON downloaded successfully!');
+    }
+
+    function importDataJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && imported.inventory && imported.repairs && imported.invoices) {
+            appState = imported;
+            saveState();
+            closeModal('modal-backup');
+            switchTab('pos');
+            showToast('Backup restored successfully!');
+          } else {
+            showToast('Invalid backup file structure.', 'error');
+          }
+        } catch (err) {
+          showToast('Failed to parse JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToCleanState() {
+      appState = {
+        counters: { sku: 1001, job: 1, invoice: 1001 },
+        inventory: [],
+        invoices: [],
+        repairs: [],
+        credits: []
+      };
+      cart = [];
+      saveState();
+      closeModal('modal-backup');
+      switchTab('pos');
+      showToast('All data cleared. Ready for live shop entries!', 'info');
+    }
+
+    function restoreDemoData() {
+      appState = getDefaultDemoState();
+      cart = [];
+      saveState();
+      closeModal('modal-backup');
+      switchTab('pos');
+      showToast('Demo sample data loaded!');
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('report-reference-date').value = todayStr();
+      updateHeaderBadges();
+      switchTab('pos');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
